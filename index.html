@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Townsfolk Friendship Calculator</title>
+<style>
+  :root {
+    --card: #ffffff; --text: #222; --muted: #666; --border: #d4d4d4;
+    --tile: #f3f3f3; --accent: #6495ed; --box: #fafafa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --card: #1f1f1f; --text: #e8e8e8; --muted: #a0a0a0; --border: #3d3d3d;
+            --tile: #2a2a2a; --box: #242424; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 8px; background: transparent; color: var(--text);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  .card { max-width: 600px; margin: 0 auto; background: var(--card);
+          border: 1px solid var(--border); border-radius: 6px; padding: 16px; }
+  h1 { margin: 0 0 12px; font-size: 18px; color: var(--accent); text-align: center; }
+  h2 { margin: 18px 0 8px; font-size: 15px; color: var(--accent);
+       border-top: 1px solid var(--border); padding-top: 14px; }
+  .inputs { display: flex; gap: 12px; flex-wrap: wrap; }
+  .inputs label { flex: 1 1 140px; font-size: 13px; color: var(--muted); }
+  input[type=number] { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 16px;
+          color: var(--text); background: transparent;
+          border: 1px solid var(--border); border-radius: 4px; }
+  input[type=number]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .error { color: #d9534f; font-size: 13px; min-height: 18px; margin: 6px 0 0; }
+  .boosts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 12px;
+            margin: 4px 0 0; font-size: 14px; }
+  .boosts label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .boosts input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; }
+  .boosts .amt { color: var(--muted); }
+  .event { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+  .event input { width: 90px; display: inline-block; margin: 0; padding: 6px 8px; }
+  .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 10px; }
+  .stat { background: var(--tile); border-radius: 4px; padding: 10px; text-align: center; }
+  .stat .v { font-size: 20px; font-weight: 700; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat.wide { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--border);
+           vertical-align: top; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  td.dim { color: var(--muted); }
+  td .sub { display: block; font-size: 11px; color: var(--muted); }
+  @media (max-width: 440px) { body { font-size: 14px; } .card { padding: 12px; }
+    table { font-size: 12px; } th, td { padding: 6px 4px; } .stat .v { font-size: 18px; } }
+  ul.items { margin: 6px 0 0; padding: 6px 10px; list-style: disc inside; font-size: 13px;
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); column-gap: 12px;
+             background: var(--box); border: 1px solid var(--border); border-radius: 4px; }
+  ul.items .lv { color: var(--muted); }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .scroll { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .note p { margin: 0 0 6px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Townsfolk Friendship Calculator</h1>
+  <div class="inputs">
+    <label>Current friendship level
+      <input id="from" type="number" min="1" max="98" step="1" value="1" inputmode="numeric">
+    </label>
+    <label>Target friendship level
+      <input id="to" type="number" min="2" max="99" step="1" value="99" inputmode="numeric">
+    </label>
+    <label>XP into current level
+      <input id="xp" type="number" min="0" step="1" value="0" inputmode="numeric">
+    </label>
+  </div>
+  <div class="error" id="err"></div>
+
+  <h2>Boosts</h2>
+  <div class="boosts" id="boosts"></div>
+  <label class="event">Event gifting bonus
+    <input id="event" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric"> %
+  </label>
+
+  <div class="totals">
+    <div class="stat wide"><div class="v" id="need">–</div><div class="k">Friendship XP needed</div></div>
+    <div class="stat"><div class="v" id="mult">–</div><div class="k">XP multiplier on every gift</div></div>
+    <div class="stat"><div class="v" id="omg">–</div><div class="k" id="omgK">O.M.G. bonus chance</div></div>
+  </div>
+
+  <table>
+    <thead><tr><th>Gift</th><th>XP each</th><th>Needed</th><th class="omgcol" title="Average count once O.M.G. bonuses are counted in. Actual results vary.">w/ O.M.G.</th></tr></thead>
+    <tbody id="gifts"></tbody>
+  </table>
+
+  <details id="superBox">
+    <summary>Which items are Super Loves?</summary>
+    <ul class="items" id="superList"></ul>
+  </details>
+
+  <details id="mileBox">
+    <summary>Show XP and Loved items by reward level</summary>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Level</th><th>XP from now</th><th>Loved</th><th class="omgcol">w/ O.M.G.</th></tr></thead>
+        <tbody id="miles"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <div class="note" id="note"></div>
+</div>
+
+<script>
+/* ===== Edit these to match the game ===== */
+// Total XP needed to reach each level (index = level - 1), from the [[Level XP]] page.
+// Shared by skills, townsfolk friendship and farm animals. Level 99 is the max.
+const TOTAL_XP = [0, 1250, 3750, 7250, 11750, 17750, 25250, 34250, 45250, 58250, 71399, 98983, 115359, 133634, 154028, 176787, 202186, 230531, 262164, 297466, 336863, 380830, 429897, 484655, 545764, 613961, 690068, 775003, 869790, 975572, 1093624, 1225370, 1372398, 1536481, 1700564, 1883680, 2088037, 2316099, 2570616, 2854656, 3171644, 3525402, 3920195, 4360783, 4852479, 5401211, 6013595, 6697015, 7459711, 8310879, 9260782, 10320873, 11503934, 12824230, 14297680, 15942050, 17777166, 19825155, 22110710, 24661389, 27507946, 30684703, 34229963, 38186473, 42601938, 47529596, 53666776, 60515868, 68159454, 76689695, 86209443, 96833481, 108689907, 121921678, 136688334, 153167922, 171559142, 192083743, 214989197, 240551683, 269079417, 300916368, 336446405, 376097926, 420349023, 469733247, 524846040, 586351916, 654992473, 731595334, 817084126, 914489617, 1018962144, 1137785484, 1270392331, 1418381572, 1583537564, 1767851651, 2000000000];
+const MAX_LEVEL = 99;
+const REWARD_EVERY = 10; // townsfolk give rewards every 10 levels
+
+// Gifts. omg: true if O.M.G. can trigger on it (liked, loved and special items; not neutral).
+const GIFTS = [
+  { name: "Loved item",         xp: 150,  omg: true },
+  { name: "Liked item",         xp: 25,   omg: true },
+  { name: "Neutral item",       xp: 1,    omg: false },
+  { name: "Bouquet of Flowers", xp: 1000, omg: true, sub: "any townsfolk" },
+  { name: "Heart Container",    xp: 10e6, omg: true, sub: "townsfolk with 25+ Farming" },
+  { name: "Super Love item",    xp: 100e6, omg: true, sub: "see list below" },
+];
+const SUPER_LOVES = [
+  ["Prism Shell", "Geist"], ["Ramjoram's Mask", "Star Meerif"],
+  ["Refined Corn Quartz", "ROOMBA or Jill"], ["Gare Bear", "Gary Bearson V"],
+  ["Perfect Paint Palette", "George"], ["Five Point Mace", "Ric Ryph"],
+];
+
+// Boosts. All of them stack multiplicatively. Each starts switched on.
+// type "mult": multiplies gift XP. type "omg": adds to the O.M.G. chance.
+const BOOSTS = [
+  { id: "totd",   label: "Townsfolk of the Day", amt: "2x",        type: "mult", value: 2 },
+  { id: "primer", label: "Friendship Primer",    amt: "+10%",      type: "mult", value: 1.10 },
+  { id: "moon",   label: "Over The Moon meal",   amt: "+10%",      type: "mult", value: 1.10 },
+  { id: "omg1",   label: "O.M.G. I",             amt: "5% chance", type: "omg",  value: 0.05 },
+  { id: "omg2",   label: "O.M.G. II",            amt: "5% chance", type: "omg",  value: 0.05 },
+];
+// When O.M.G. triggers, that give is worth 7-10x. Average used for the estimate:
+const OMG_MIN = 7, OMG_MAX = 10;
+const OMG_AVG = (OMG_MIN + OMG_MAX) / 2;
+/* ======================================== */
+
+const $ = id => document.getElementById(id);
+const show = (el, on) => (typeof el === "string" ? $(el) : el).classList.toggle("hidden", !on);
+const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function fmt(n) {
+  const units = [[1e15, "Q"], [1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
+  for (const [v, s] of units) {
+    if (n >= v) return +(n / v).toFixed(n / v >= 100 ? 1 : 3) + s;
+  }
+  return (+n.toFixed(n < 100 ? 2 : 0)).toLocaleString("en-US");
+}
+const full = n => Math.round(n).toLocaleString("en-US");
+const numCell = n => `<td title="${full(n)}">${fmt(n)}</td>`;
+const count = (xp, each) => Math.ceil(xp / each - 1e-9);
+
+// Build the boost checkboxes
+$("boosts").innerHTML = BOOSTS.map(b =>
+  `<label><input type="checkbox" id="b_${b.id}" checked> ${b.label} <span class="amt">(${b.amt})</span></label>`).join("");
+$("superList").innerHTML = SUPER_LOVES.map(([i, t]) =>
+  `<li>${esc(i)} <span class="lv">(${esc(t)})</span></li>`).join("");
+
+function boostState() {
+  let mult = 1, omg = 0;
+  for (const b of BOOSTS) {
+    if (!$("b_" + b.id).checked) continue;
+    if (b.type === "mult") mult *= b.value; else omg += b.value;
+  }
+  const ev = Number($("event").value);
+  const event = Number.isFinite(ev) && ev > 0 ? ev : 0;
+  mult *= 1 + event / 100;
+  return { mult, omg, omgFactor: 1 + omg * (OMG_AVG - 1) };
+}
+
+function calc() {
+  const from = Math.floor(Number($("from").value));
+  const to = Math.floor(Number($("to").value));
+  const xpIn = $("xp").value === "" ? 0 : Math.floor(Number($("xp").value));
+  $("err").textContent = "";
+
+  if (!Number.isFinite(from) || !Number.isFinite(to) || !Number.isFinite(xpIn) || from < 1 || to < 1 || xpIn < 0) {
+    $("err").textContent = "Enter whole numbers (levels start at 1).";
+    return clear();
+  }
+  if (from > MAX_LEVEL || to > MAX_LEVEL) {
+    $("err").textContent = `Out of range: friendship levels only go up to ${MAX_LEVEL}.`;
+    return clear();
+  }
+  if (to <= from) { $("err").textContent = "Target must be higher than your current level."; return clear(); }
+  const levelSize = TOTAL_XP[from] - TOTAL_XP[from - 1];
+  if (xpIn >= levelSize) {
+    $("err").textContent = `Level ${from} only needs ${full(levelSize)} XP to reach level ${from + 1}, so enter less than that.`;
+    return clear();
+  }
+
+  const start = TOTAL_XP[from - 1] + xpIn;
+  const need = TOTAL_XP[to - 1] - start;
+  const s = boostState();
+  const omgOn = s.omg > 0;
+  document.querySelectorAll(".omgcol").forEach(el => show(el, omgOn));
+
+  $("need").textContent = fmt(need);
+  $("need").title = full(need);
+  $("mult").textContent = "×" + +s.mult.toFixed(3);
+  $("omg").textContent = omgOn ? +(s.omg * 100).toFixed(1) + "%" : "Off";
+  $("omgK").textContent = omgOn ? `O.M.G. chance (avg ×${+s.omgFactor.toFixed(3)})` : "O.M.G. bonus chance";
+
+  $("gifts").innerHTML = GIFTS.map(g => {
+    const each = g.xp * s.mult;
+    const n = count(need, each);
+    const omgCell = !omgOn ? "" :
+      g.omg ? numCell(count(need, each * s.omgFactor)) : `<td class="dim" title="O.M.G. doesn't apply to neutral items">same</td>`;
+    return `<tr><td>${esc(g.name)}${g.sub ? `<span class="sub">${esc(g.sub)}</span>` : ""}</td>` +
+           `<td title="${(+each.toFixed(2)).toLocaleString("en-US")}">${fmt(each)}</td>${numCell(n)}${omgCell}</tr>`;
+  }).join("");
+
+  // Reward milestones: every 10th level in range, plus the target
+  const loved = GIFTS[0].xp * s.mult;
+  const rows = [];
+  for (let L = from + 1; L <= to; L++) {
+    if (L % REWARD_EVERY !== 0 && L !== to) continue;
+    const x = TOTAL_XP[L - 1] - start;
+    rows.push(`<tr><td>${L}</td>${numCell(x)}${numCell(count(x, loved))}` +
+              (omgOn ? numCell(count(x, loved * s.omgFactor)) : "") + `</tr>`);
+  }
+  $("miles").innerHTML = rows.join("");
+
+  const notes = [
+    "Counts assume you only give that one kind of gift. Mixing gifts? Each row is the XP needed divided by that gift's XP.",
+  ];
+  if (omgOn) notes.push(`O.M.G. counts are averages: when it triggers, that whole give is worth ${OMG_MIN}–${OMG_MAX}x, so your real total will vary. For high-XP items like Heart Containers and Super Loves, give them one at a time so each one gets its own O.M.G. roll.`);
+  $("note").innerHTML = notes.map(n => `<p>${esc(n)}</p>`).join("");
+  setTimeout(sendHeight, 0);
+}
+
+function clear() {
+  ["need", "mult", "omg"].forEach(id => { $(id).textContent = "–"; $(id).title = ""; });
+  $("gifts").innerHTML = "";
+  $("miles").innerHTML = "";
+  $("note").innerHTML = "";
+  setTimeout(sendHeight, 0);
+}
+
+// Prefill from URL: ?from=1&to=99&xp=0&event=0&totd=0 (any boost id =0 switches it off)
+const params = new URLSearchParams(location.search);
+["from", "to", "xp", "event"].forEach(k => { if (params.has(k)) $(k).value = params.get(k); });
+BOOSTS.forEach(b => { if (params.has(b.id)) $("b_" + b.id).checked = params.get(b.id) !== "0"; });
+
+// Report our height to the parent page so it can size the iframe to fit.
+// Measure the body, not documentElement: the document is never shorter
+// than the frame, which would stop the frame from ever shrinking.
+function sendHeight() {
+  if (parent === window) return;
+  parent.postMessage(
+    { type: "frpg-iframe-height", height: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
+}
+if (typeof ResizeObserver === "function") new ResizeObserver(sendHeight).observe(document.body);
+addEventListener("load", sendHeight);
+document.querySelectorAll("input").forEach(el => el.addEventListener("input", calc));
+document.querySelectorAll("details").forEach(el => el.addEventListener("toggle", () => setTimeout(sendHeight, 0)));
+calc();
+</script>
+</body>
+</html>
