@@ -71,9 +71,6 @@
     <label>Target friendship level
       <input id="to" type="number" min="2" max="99" step="1" value="99" inputmode="numeric">
     </label>
-    <label>XP into current level
-      <input id="xp" type="number" min="0" step="1" value="0" inputmode="numeric">
-    </label>
   </div>
   <div class="error" id="err"></div>
 
@@ -184,10 +181,9 @@ function boostState() {
 function calc() {
   const from = Math.floor(Number($("from").value));
   const to = Math.floor(Number($("to").value));
-  const xpIn = $("xp").value === "" ? 0 : Math.floor(Number($("xp").value));
   $("err").textContent = "";
 
-  if (!Number.isFinite(from) || !Number.isFinite(to) || !Number.isFinite(xpIn) || from < 1 || to < 1 || xpIn < 0) {
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from < 1 || to < 1) {
     $("err").textContent = "Enter whole numbers (levels start at 1).";
     return clear();
   }
@@ -196,13 +192,7 @@ function calc() {
     return clear();
   }
   if (to <= from) { $("err").textContent = "Target must be higher than your current level."; return clear(); }
-  const levelSize = TOTAL_XP[from] - TOTAL_XP[from - 1];
-  if (xpIn >= levelSize) {
-    $("err").textContent = `Level ${from} only needs ${full(levelSize)} XP to reach level ${from + 1}, so enter less than that.`;
-    return clear();
-  }
-
-  const start = TOTAL_XP[from - 1] + xpIn;
+  const start = TOTAL_XP[from - 1];
   const need = TOTAL_XP[to - 1] - start;
   const s = boostState();
   const omgOn = s.omg > 0;
@@ -250,9 +240,9 @@ function clear() {
   setTimeout(sendHeight, 0);
 }
 
-// Prefill from URL: ?from=1&to=99&xp=0&event=0&totd=0 (any boost id =0 switches it off)
+// Prefill from URL: ?from=1&to=99&event=0&totd=0 (any boost id =0 switches it off)
 const params = new URLSearchParams(location.search);
-["from", "to", "xp", "event"].forEach(k => { if (params.has(k)) $(k).value = params.get(k); });
+["from", "to", "event"].forEach(k => { if (params.has(k)) $(k).value = params.get(k); });
 BOOSTS.forEach(b => { if (params.has(b.id)) $("b_" + b.id).checked = params.get(b.id) !== "0"; });
 
 // Report our height to the parent page so it can size the iframe to fit.
